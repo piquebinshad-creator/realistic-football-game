@@ -4,6 +4,7 @@ import './style.css';
 
 import { createWorld } from './world.js';
 import { createInput } from './input.js';
+import { createPlayer } from './player.js';
 
 const container = document.getElementById('game-container');
 
@@ -21,28 +22,17 @@ const app = new pc.Application(canvas, {
 
 app.setCanvasFillMode(pc.FILLMODE_FILL_WINDOW);
 app.setCanvasResolution(pc.RESOLUTION_AUTO);
-
 app.graphicsDevice.maxPixelRatio = Math.min(
-  window.devicePixelRatio || 1,
-  2
+  window.devicePixelRatio || 1, 2
 );
 
 app.scene.ambientLight = new pc.Color(0.55, 0.55, 0.55);
-
 app.start();
-
-// =====================================
-// WORLD
-// =====================================
 
 createWorld(app);
 
-// =====================================
-// LIGHTING
-// =====================================
-
+// LIGHT
 const sunlight = new pc.Entity('Sunlight');
-
 sunlight.addComponent('light', {
   type: 'directional',
   color: new pc.Color(1, 0.95, 0.85),
@@ -50,138 +40,84 @@ sunlight.addComponent('light', {
   castShadows: true,
   shadowResolution: 1024
 });
-
 sunlight.setLocalEulerAngles(45, 35, 0);
 app.root.addChild(sunlight);
 
-// =====================================
 // CAMERA
-// =====================================
-
 const camera = new pc.Entity('Main Camera');
-
 camera.addComponent('camera', {
   clearColor: new pc.Color(0.35, 0.58, 0.78),
   fov: 55,
   nearClip: 0.1,
   farClip: 500
 });
-
 camera.setLocalPosition(0, 42, 55);
 camera.lookAt(0, 0, 0);
-
 app.root.addChild(camera);
 
-// =====================================
 // PLAYER
-// =====================================
+const player = createPlayer(app, [0.05, 0.2, 0.9]);
+player.setLocalPosition(0, 0, 12);
 
-const player = new pc.Entity('Player');
-
-const playerMaterial = new pc.StandardMaterial();
-playerMaterial.diffuse = new pc.Color(0.05, 0.2, 0.95);
-playerMaterial.metalness = 0;
-playerMaterial.gloss = 35;
-playerMaterial.update();
-
-player.addComponent('render', {
-  type: 'capsule',
-  material: playerMaterial
-});
-
-player.setLocalScale(1.2, 2, 1.2);
-player.setLocalPosition(0, 1.1, 12);
-
-app.root.addChild(player);
-
-// =====================================
-// FOOTBALL
-// =====================================
-
+// BALL
 const ball = new pc.Entity('Football');
 
-const ballMaterial = new pc.StandardMaterial();
-ballMaterial.diffuse = new pc.Color(1, 1, 1);
-ballMaterial.gloss = 80;
-ballMaterial.update();
+const ballMat = new pc.StandardMaterial();
+ballMat.diffuse = new pc.Color(1, 1, 1);
+ballMat.gloss = 80;
+ballMat.update();
 
 ball.addComponent('render', {
   type: 'sphere',
-  material: ballMaterial
+  material: ballMat
 });
 
 ball.setLocalScale(0.65, 0.65, 0.65);
 ball.setLocalPosition(0, 0.4, 7);
-
 app.root.addChild(ball);
 
-// =====================================
-// MOBILE CONTROLS
-// =====================================
-
+// CONTROLS
 const controls = createInput(container);
 
-// =====================================
-// PLAYER MOVEMENT
-// =====================================
+// MOVEMENT
+app.on('update', dt => {
+  let speed = controls.sprint ? 14 : 9;
 
-const playerSpeed = 9;
+  const pos = player.getLocalPosition().clone();
 
-app.on('update', function (dt) {
-  let speed = playerSpeed;
+  pos.x += controls.moveX * speed * dt;
+  pos.z -= controls.moveY * speed * dt;
 
-  if (controls.sprint) {
-    speed *= 1.6;
-  }
+  pos.x = pc.math.clamp(pos.x, -48, 48);
+  pos.z = pc.math.clamp(pos.z, -28, 28);
 
-  const movementX = controls.moveX * speed * dt;
-  const movementZ = controls.moveY * speed * dt;
+  player.setLocalPosition(pos);
 
-  const position = player.getLocalPosition().clone();
-
-  position.x += movementX;
-  position.z -= movementZ;
-
-  position.x = pc.math.clamp(position.x, -48, 48);
-  position.z = pc.math.clamp(position.z, -28, 28);
-
-  player.setLocalPosition(position);
-
-  // Face movement direction
   if (Math.abs(controls.moveX) + Math.abs(controls.moveY) > 0.1) {
-    player.setLocalEulerAngles(
-      0,
-      Math.atan2(controls.moveX, controls.moveY) * 180 / Math.PI,
-      0
-    );
+    const angle = Math.atan2(
+      controls.moveX,
+      controls.moveY
+    ) * 180 / Math.PI;
+
+    player.setLocalEulerAngles(0, angle, 0);
   }
 
-  // Keep the football near the player
-  const ballPosition = ball.getLocalPosition();
-
+  // SHOOT
   if (controls.shoot) {
+    const direction = player.forward.clone();
     ball.setLocalPosition(
-      ballPosition.x,
+      pos.x + direction.x * 1.5,
       0.4,
-      ballPosition.z - 0.25
+      pos.z + direction.z * 1.5
     );
   }
 
+  // PASS
   if (controls.pass) {
-    ball.setLocalPosition(
-      position.x,
-      0.4,
-      position.z - 2
-    );
+    ball.setLocalPosition(pos.x, 0.4, pos.z - 2);
   }
 });
 
-// =====================================
-// RESIZE
-// =====================================
+window.addEventListener('resize', () => app.resizeCanvas());
 
-window.addEventListener('resize', () => {
-  app.resizeCanvas();
-});
-
-console.log('Realistic Football Game Started!');
+console.log('Football Game Loaded!');
