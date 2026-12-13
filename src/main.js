@@ -4,7 +4,7 @@ import './style.css';
 
 import { createWorld } from './world.js';
 import { createInput } from './input.js';
-import { createPlayer } from './player.js';
+import { createTeams } from './teams.js';
 
 const container = document.getElementById('game-container');
 
@@ -22,17 +22,21 @@ const app = new pc.Application(canvas, {
 
 app.setCanvasFillMode(pc.FILLMODE_FILL_WINDOW);
 app.setCanvasResolution(pc.RESOLUTION_AUTO);
+
 app.graphicsDevice.maxPixelRatio = Math.min(
-  window.devicePixelRatio || 1, 2
+  window.devicePixelRatio || 1,
+  2
 );
 
 app.scene.ambientLight = new pc.Color(0.55, 0.55, 0.55);
 app.start();
 
+// WORLD
 createWorld(app);
 
-// LIGHT
+// LIGHTING
 const sunlight = new pc.Entity('Sunlight');
+
 sunlight.addComponent('light', {
   type: 'directional',
   color: new pc.Color(1, 0.95, 0.85),
@@ -40,26 +44,34 @@ sunlight.addComponent('light', {
   castShadows: true,
   shadowResolution: 1024
 });
+
 sunlight.setLocalEulerAngles(45, 35, 0);
 app.root.addChild(sunlight);
 
 // CAMERA
 const camera = new pc.Entity('Main Camera');
+
 camera.addComponent('camera', {
   clearColor: new pc.Color(0.35, 0.58, 0.78),
   fov: 55,
   nearClip: 0.1,
   farClip: 500
 });
+
 camera.setLocalPosition(0, 42, 55);
 camera.lookAt(0, 0, 0);
 app.root.addChild(camera);
 
-// PLAYER
-const player = createPlayer(app, [0.05, 0.2, 0.9]);
-player.setLocalPosition(0, 0, 12);
+// CREATE BOTH TEAMS
+const teams = createTeams(app);
 
-// BALL
+const homeTeam = teams.homeTeam;
+const awayTeam = teams.awayTeam;
+
+// CONTROLLED PLAYER
+const player = homeTeam[9];
+
+// FOOTBALL
 const ball = new pc.Entity('Football');
 
 const ballMat = new pc.StandardMaterial();
@@ -73,15 +85,16 @@ ball.addComponent('render', {
 });
 
 ball.setLocalScale(0.65, 0.65, 0.65);
-ball.setLocalPosition(0, 0.4, 7);
+ball.setLocalPosition(0, 0.4, -10);
+
 app.root.addChild(ball);
 
-// CONTROLS
+// MOBILE CONTROLS
 const controls = createInput(container);
 
-// MOVEMENT
+// PLAYER MOVEMENT
 app.on('update', dt => {
-  let speed = controls.sprint ? 14 : 9;
+  const speed = controls.sprint ? 14 : 9;
 
   const pos = player.getLocalPosition().clone();
 
@@ -105,6 +118,7 @@ app.on('update', dt => {
   // SHOOT
   if (controls.shoot) {
     const direction = player.forward.clone();
+
     ball.setLocalPosition(
       pos.x + direction.x * 1.5,
       0.4,
@@ -114,10 +128,16 @@ app.on('update', dt => {
 
   // PASS
   if (controls.pass) {
-    ball.setLocalPosition(pos.x, 0.4, pos.z - 2);
+    ball.setLocalPosition(
+      pos.x,
+      0.4,
+      pos.z - 2
+    );
   }
 });
 
-window.addEventListener('resize', () => app.resizeCanvas());
+window.addEventListener('resize', () => {
+  app.resizeCanvas();
+});
 
-console.log('Football Game Loaded!');
+console.log('22 Players Football Game Loaded!');
