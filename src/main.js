@@ -7,6 +7,7 @@ import { createInput } from './input.js';
 import { createTeams } from './teams.js';
 import { updateTeamAI } from './ai.js';
 import { createBallPhysics } from './physics.js';
+import { updateBallControl } from './ballControl.js';
 
 const container = document.getElementById('game-container');
 
@@ -144,8 +145,13 @@ app.on('update', dt => {
 
   // BALL PHYSICS
   ballPhysics.update(dt);
+
+  // PLAYER BALL CONTROL
+  if (!controls.shoot && !controls.pass) {
+    updateBallControl(ball, player, ballPhysics, dt);
+  }
 });
 
 window.addEventListener('resize', () => app.resizeCanvas());
 
-console.log('Football Physics System Loaded!');
+console.log('Football Ball Control Loaded!');
