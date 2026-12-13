@@ -8,9 +8,9 @@ import { createTeams } from './teams.js';
 import { updateTeamAI } from './ai.js';
 import { createBallPhysics } from './physics.js';
 import { updateBallControl } from './ballControl.js';
+import { updatePlayerAnimation } from './animation.js';
 
 const container = document.getElementById('game-container');
-
 const canvas = document.createElement('canvas');
 canvas.id = 'game-canvas';
 container.appendChild(canvas);
@@ -25,10 +25,7 @@ const app = new pc.Application(canvas, {
 
 app.setCanvasFillMode(pc.FILLMODE_FILL_WINDOW);
 app.setCanvasResolution(pc.RESOLUTION_AUTO);
-
-app.graphicsDevice.maxPixelRatio = Math.min(
-  window.devicePixelRatio || 1, 2
-);
+app.graphicsDevice.maxPixelRatio = Math.min(window.devicePixelRatio || 1, 2);
 
 app.scene.ambientLight = new pc.Color(0.55, 0.55, 0.55);
 app.start();
@@ -65,7 +62,6 @@ const player = teams.homeTeam[9];
 
 // BALL
 const ball = new pc.Entity('Football');
-
 const ballMat = new pc.StandardMaterial();
 ballMat.diffuse = new pc.Color(1, 1, 1);
 ballMat.gloss = 80;
@@ -81,17 +77,16 @@ ball.setLocalPosition(0, 0.4, -10);
 app.root.addChild(ball);
 
 const ballPhysics = createBallPhysics(ball);
-
-// CONTROLS
 const controls = createInput(container);
 
 let wasShooting = false;
 let wasPassing = false;
 
-// GAME UPDATE
 app.on('update', dt => {
-  const speed = controls.sprint ? 14 : 9;
+  const moving =
+    Math.abs(controls.moveX) + Math.abs(controls.moveY) > 0.1;
 
+  const speed = controls.sprint ? 14 : 9;
   const pos = player.getLocalPosition().clone();
 
   pos.x += controls.moveX * speed * dt;
@@ -102,51 +97,44 @@ app.on('update', dt => {
 
   player.setLocalPosition(pos);
 
-  if (Math.abs(controls.moveX) + Math.abs(controls.moveY) > 0.1) {
-    const angle = Math.atan2(
-      controls.moveX,
-      controls.moveY
-    ) * 180 / Math.PI;
-
+  if (moving) {
+    const angle = Math.atan2(controls.moveX, controls.moveY) * 180 / Math.PI;
     player.setLocalEulerAngles(0, angle, 0);
   }
 
-  // AI MOVEMENT
+  // PLAYER ANIMATION
+  updatePlayerAnimation(player, moving, dt);
+
+  // AI
   updateTeamAI(teams, ball, player, dt);
 
   // SHOOT
   if (controls.shoot && !wasShooting) {
     const direction = player.forward.clone();
-
     ball.setLocalPosition(
       pos.x + direction.x * 1.5,
       0.4,
       pos.z + direction.z * 1.5
     );
-
     ballPhysics.kick(direction, 20);
   }
 
   // PASS
   if (controls.pass && !wasPassing && !controls.shoot) {
     const direction = player.forward.clone();
-
     ball.setLocalPosition(
       pos.x + direction.x * 1.2,
       0.4,
       pos.z + direction.z * 1.2
     );
-
     ballPhysics.kick(direction, 9);
   }
 
   wasShooting = controls.shoot;
   wasPassing = controls.pass;
 
-  // BALL PHYSICS
   ballPhysics.update(dt);
 
-  // PLAYER BALL CONTROL
   if (!controls.shoot && !controls.pass) {
     updateBallControl(ball, player, ballPhysics, dt);
   }
@@ -154,4 +142,4 @@ app.on('update', dt => {
 
 window.addEventListener('resize', () => app.resizeCanvas());
 
-console.log('Football Ball Control Loaded!');
+console.log('Football Animation System Loaded!');
