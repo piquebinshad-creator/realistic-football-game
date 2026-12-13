@@ -6,6 +6,7 @@ import { createWorld } from './world.js';
 import { createInput } from './input.js';
 import { createTeams } from './teams.js';
 import { updateTeamAI } from './ai.js';
+import { createBallPhysics } from './physics.js';
 
 const container = document.getElementById('game-container');
 
@@ -78,8 +79,13 @@ ball.setLocalScale(0.65, 0.65, 0.65);
 ball.setLocalPosition(0, 0.4, -10);
 app.root.addChild(ball);
 
+const ballPhysics = createBallPhysics(ball);
+
 // CONTROLS
 const controls = createInput(container);
+
+let wasShooting = false;
+let wasPassing = false;
 
 // GAME UPDATE
 app.on('update', dt => {
@@ -107,22 +113,39 @@ app.on('update', dt => {
   // AI MOVEMENT
   updateTeamAI(teams, ball, player, dt);
 
-  // BALL ACTIONS
-  if (controls.shoot) {
+  // SHOOT
+  if (controls.shoot && !wasShooting) {
     const direction = player.forward.clone();
 
     ball.setLocalPosition(
-      pos.x + direction.x * 2,
+      pos.x + direction.x * 1.5,
       0.4,
-      pos.z + direction.z * 2
+      pos.z + direction.z * 1.5
     );
+
+    ballPhysics.kick(direction, 20);
   }
 
-  if (controls.pass) {
-    ball.setLocalPosition(pos.x, 0.4, pos.z - 2);
+  // PASS
+  if (controls.pass && !wasPassing && !controls.shoot) {
+    const direction = player.forward.clone();
+
+    ball.setLocalPosition(
+      pos.x + direction.x * 1.2,
+      0.4,
+      pos.z + direction.z * 1.2
+    );
+
+    ballPhysics.kick(direction, 9);
   }
+
+  wasShooting = controls.shoot;
+  wasPassing = controls.pass;
+
+  // BALL PHYSICS
+  ballPhysics.update(dt);
 });
 
 window.addEventListener('resize', () => app.resizeCanvas());
 
-console.log('Football AI System Loaded!');
+console.log('Football Physics System Loaded!');
