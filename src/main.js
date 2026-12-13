@@ -5,6 +5,7 @@ import './style.css';
 import { createWorld } from './world.js';
 import { createInput } from './input.js';
 import { createTeams } from './teams.js';
+import { updateTeamAI } from './ai.js';
 
 const container = document.getElementById('game-container');
 
@@ -24,19 +25,16 @@ app.setCanvasFillMode(pc.FILLMODE_FILL_WINDOW);
 app.setCanvasResolution(pc.RESOLUTION_AUTO);
 
 app.graphicsDevice.maxPixelRatio = Math.min(
-  window.devicePixelRatio || 1,
-  2
+  window.devicePixelRatio || 1, 2
 );
 
 app.scene.ambientLight = new pc.Color(0.55, 0.55, 0.55);
 app.start();
 
-// WORLD
 createWorld(app);
 
-// LIGHTING
+// LIGHT
 const sunlight = new pc.Entity('Sunlight');
-
 sunlight.addComponent('light', {
   type: 'directional',
   color: new pc.Color(1, 0.95, 0.85),
@@ -44,34 +42,26 @@ sunlight.addComponent('light', {
   castShadows: true,
   shadowResolution: 1024
 });
-
 sunlight.setLocalEulerAngles(45, 35, 0);
 app.root.addChild(sunlight);
 
 // CAMERA
 const camera = new pc.Entity('Main Camera');
-
 camera.addComponent('camera', {
   clearColor: new pc.Color(0.35, 0.58, 0.78),
   fov: 55,
   nearClip: 0.1,
   farClip: 500
 });
-
 camera.setLocalPosition(0, 42, 55);
 camera.lookAt(0, 0, 0);
 app.root.addChild(camera);
 
-// CREATE BOTH TEAMS
+// TEAMS
 const teams = createTeams(app);
+const player = teams.homeTeam[9];
 
-const homeTeam = teams.homeTeam;
-const awayTeam = teams.awayTeam;
-
-// CONTROLLED PLAYER
-const player = homeTeam[9];
-
-// FOOTBALL
+// BALL
 const ball = new pc.Entity('Football');
 
 const ballMat = new pc.StandardMaterial();
@@ -86,13 +76,12 @@ ball.addComponent('render', {
 
 ball.setLocalScale(0.65, 0.65, 0.65);
 ball.setLocalPosition(0, 0.4, -10);
-
 app.root.addChild(ball);
 
-// MOBILE CONTROLS
+// CONTROLS
 const controls = createInput(container);
 
-// PLAYER MOVEMENT
+// GAME UPDATE
 app.on('update', dt => {
   const speed = controls.sprint ? 14 : 9;
 
@@ -115,29 +104,25 @@ app.on('update', dt => {
     player.setLocalEulerAngles(0, angle, 0);
   }
 
-  // SHOOT
+  // AI MOVEMENT
+  updateTeamAI(teams, ball, player, dt);
+
+  // BALL ACTIONS
   if (controls.shoot) {
     const direction = player.forward.clone();
 
     ball.setLocalPosition(
-      pos.x + direction.x * 1.5,
+      pos.x + direction.x * 2,
       0.4,
-      pos.z + direction.z * 1.5
+      pos.z + direction.z * 2
     );
   }
 
-  // PASS
   if (controls.pass) {
-    ball.setLocalPosition(
-      pos.x,
-      0.4,
-      pos.z - 2
-    );
+    ball.setLocalPosition(pos.x, 0.4, pos.z - 2);
   }
 });
 
-window.addEventListener('resize', () => {
-  app.resizeCanvas();
-});
+window.addEventListener('resize', () => app.resizeCanvas());
 
-console.log('22 Players Football Game Loaded!');
+console.log('Football AI System Loaded!');
